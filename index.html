@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>2026年度貨櫃內陸運送運費請款核算明細表.xlsx - Excel</title>
-  <!-- MQTT 雲端即時連線庫 (跨電腦連線、免架伺服器) -->
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='4' fill='%23107c41'/%3E%3Cpath d='M9 9l14 14M23 9L9 23' stroke='white' stroke-width='4' stroke-linecap='round'/%3E%3C/svg%3E">
+  <!-- 即時同步函式庫 -->
   <script src="https://unpkg.com/mqtt@5.3.5/dist/mqtt.min.js"></script>
   <style>
     :root {
@@ -441,7 +442,7 @@
     }
     .btn-primary:hover { background: var(--excel-green-dark); }
 
-    /* 老闆鍵畫面 */
+    /* 財務總覽工作表 */
     .boss-screen {
       position: fixed;
       top: 0; left: 0; right: 0; bottom: 0;
@@ -504,7 +505,7 @@
       gap: 4px;
     }
 
-    /* ====== 側邊抽屜與打小人小遊戲樣式 ====== */
+    /* ====== 側邊抽屜樣式 ====== */
     .side-drawer-tab {
       position: fixed;
       right: 0;
@@ -690,6 +691,48 @@
       0% { transform: scale(1.6); opacity: 0.5; }
       100% { transform: scale(1); opacity: 0.88; }
     }
+
+    /* ===== 追加樣式 ===== */
+    html { overflow-x: auto; }
+    body { min-width: 1120px; }
+    .title-center input {
+      flex: 1; background: transparent; border: none; outline: none;
+      color: #fff; font-size: 11px; min-width: 0;
+    }
+    .title-center input::placeholder { color: rgba(255,255,255,.85); }
+    .title-center:focus-within { background: rgba(255,255,255,.32); box-shadow: 0 0 0 1px rgba(255,255,255,.6); }
+    .ribbon-panel { display: none; }
+    .ribbon-panel.active { display: flex; }
+    .btn-tool .tool-glyph { font-size: 16px; line-height: 1; height: 18px; color: #444; }
+    .btn-tool.toggled { background: #cfe8d8; border-color: #9fd3b4; }
+    .style-swatch { width: 26px; height: 26px; border: 1px solid #ccc; display:flex; align-items:center; justify-content:center; font-size:11px; cursor:pointer; background:#fff; }
+    table.excel-table thead tr.col-letters th {
+      background: #f3f2f1; color: #605e5c; font-weight: 400; height: 20px;
+      padding: 2px 8px; border-bottom: 1px solid #d4d4d4; position: sticky; top: 0; z-index: 11;
+    }
+    table.excel-table thead tr.col-headers th { top: 20px; }
+    table.excel-table th.col-active, table.excel-table td.row-active { background: #dff0e4 !important; color: #0b552c; }
+    table.excel-table td.cell-selected { outline: 2px solid var(--select-border); outline-offset: -2px; background: rgba(16,124,65,.05); }
+    tr.filler-row td { height: 28px; }
+    body.no-gridlines table.excel-table td { border-color: transparent; }
+    body.no-gridlines table.excel-table td.col-row-idx { border-color: var(--cell-border); }
+    .sheet-panel { position: absolute; inset: 0; background: #fff; overflow: auto; display: none; padding: 0; }
+    .sheet-panel.active { display: block; }
+    .sheet-panel table { border-collapse: collapse; width: 100%; font-size: 12px; }
+    .sheet-panel th, .sheet-panel td { border: 1px solid var(--cell-border); padding: 5px 8px; height: 28px; white-space: nowrap; }
+    .sheet-panel th { background: var(--header-bg); color: var(--header-text); text-align: center; }
+    .sheet-panel td.num { text-align: right; font-family: monospace; }
+    .sheet-panel td.ctr { text-align: center; }
+    /* 財務總覽以工作表方式切換，保留外框 */
+    .boss-screen { top: 163px; bottom: 30px; left: 0; right: 0; min-width: 1120px; background: #fff; padding: 18px 28px; }
+    .boss-chart { background: #fff; border: 1px solid #ccc; padding: 14px 16px; margin-bottom: 24px; }
+    .boss-chart-bars { display: flex; align-items: flex-end; gap: 26px; height: 150px; border-bottom: 1px solid #999; border-left: 1px solid #999; padding: 0 18px; }
+    .boss-bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+    .boss-bar { width: 44px; background: #548235; }
+    .boss-bar-labels { display: flex; gap: 26px; padding: 4px 18px 0; }
+    .boss-bar-labels span { flex: 1; text-align: center; font-size: 11px; color: #555; }
+    .zoom-ctrl { cursor: pointer; padding: 0 4px; font-size: 13px; }
+    .side-drawer-tab { display: none !important; }
   </style>
 </head>
 <body>
@@ -699,50 +742,57 @@
     <div class="title-left">
       <div class="app-icon">X</div>
       <div class="auto-save">
-        <span>雲端同步中</span>
-        <span id="connIndicator" style="color:#a7f3d0;">● 連線中</span>
+        <span>自動儲存</span>
+        <span id="connIndicator" style="color:#a7f3d0;">● 同步中</span>
       </div>
       <div class="file-title">2026年度貨櫃內陸運送運費請款核算明細表.xlsx - Excel</div>
     </div>
     <div class="title-center">
-      <span>🔍</span>
-      <span>搜尋櫃號、車牌、請款起迄、備註 (Alt+Q)</span>
+      <span style="font-size:12px;">⌕</span>
+      <input type="text" id="searchInput" placeholder="搜尋櫃號、車牌、請款起迄、備註 (Alt+Q)" autocomplete="off" />
     </div>
     <div class="title-right">
-      <button class="boss-key-btn" onclick="toggleBossMode()" title="切換財務總覽分析視圖 (快捷鍵 ESC)">
-        <span>📊 財務視圖 (ESC)</span>
+      <button class="boss-key-btn" onclick="toggleBossMode()" title="切換至財務總覽分析工作表">
+        <span>財務總覽</span>
       </button>
-      <span id="userStatusTag" style="font-size:11px; opacity:0.9; cursor:pointer;" onclick="showLoginModal()">未登入帳號</span>
-      <span style="cursor:pointer;" onclick="showLoginModal()">👤</span>
+      <span id="userStatusTag" style="font-size:11px; opacity:0.9; cursor:pointer;" onclick="showLoginModal()" title="經辦人資料">經辦人未設定</span>
     </div>
   </div>
 
   <!-- Ribbon 功能區選單標籤 -->
   <div class="ribbon-tabs">
-    <div class="ribbon-tab">檔案</div>
-    <div class="ribbon-tab active">常用</div>
-    <div class="ribbon-tab">插入</div>
-    <div class="ribbon-tab">繪圖</div>
-    <div class="ribbon-tab">版面配置</div>
-    <div class="ribbon-tab">公式</div>
-    <div class="ribbon-tab">資料</div>
-    <div class="ribbon-tab">校閱</div>
-    <div class="ribbon-tab">檢視</div>
+    <div class="ribbon-tab" data-ribbon="檔案">檔案</div>
+    <div class="ribbon-tab active" data-ribbon="常用">常用</div>
+    <div class="ribbon-tab" data-ribbon="插入">插入</div>
+    <div class="ribbon-tab" data-ribbon="繪圖">繪圖</div>
+    <div class="ribbon-tab" data-ribbon="版面配置">版面配置</div>
+    <div class="ribbon-tab" data-ribbon="公式">公式</div>
+    <div class="ribbon-tab" data-ribbon="資料">資料</div>
+    <div class="ribbon-tab" data-ribbon="校閱">校閱</div>
+    <div class="ribbon-tab" data-ribbon="檢視">檢視</div>
   </div>
 
   <!-- Ribbon 工具列 -->
-  <div class="ribbon-toolbar">
+  <div class="ribbon-toolbar ribbon-panel active" data-panel="常用">
+    <div class="toolbar-group">
+      <button class="btn-tool"><span class="tool-glyph">▣</span><span>貼上</span></button>
+      <div style="display:flex; flex-direction:column; gap:2px;">
+        <button class="btn-tool" style="flex-direction:row; gap:4px; padding:2px 6px;"><span>✂</span><span>剪下</span></button>
+        <button class="btn-tool" style="flex-direction:row; gap:4px; padding:2px 6px;"><span>⧉</span><span>複製</span></button>
+        <button class="btn-tool" style="flex-direction:row; gap:4px; padding:2px 6px;"><span>✎</span><span>複製格式</span></button>
+      </div>
+    </div>
     <div class="toolbar-group">
       <button class="btn-tool" onclick="exportToCSV()">
-        <span style="font-size:16px;">📥</span>
+        <span class="tool-glyph">⇩</span>
         <span>匯出報表</span>
       </button>
       <button class="btn-tool" onclick="manualClear()">
-        <span style="font-size:16px;">🧹</span>
-        <span>立刻清空</span>
+        <span class="tool-glyph">⌫</span>
+        <span>清除暫存</span>
       </button>
-      <button class="btn-tool" onclick="toggleSideDrawer()" title="打開打小人舒壓抽屜">
-        <span style="font-size:16px;">🥊</span>
+      <button class="btn-tool" onclick="toggleSideDrawer()" title="專案稽核檢視">
+        <span class="tool-glyph">§</span>
         <span>專案稽核</span>
       </button>
     </div>
@@ -755,11 +805,38 @@
           <option>Segoe UI</option>
         </select>
         <div style="display:flex; gap:3px;">
-          <button style="font-weight:bold; width:20px; font-size:10px;">B</button>
-          <button style="font-style:italic; width:20px; font-size:10px;">I</button>
-          <button style="text-decoration:underline; width:20px; font-size:10px;">U</button>
+          <button id="fmtBold" onclick="toggleCellFormat('bold')" style="font-weight:bold; width:20px; font-size:10px;">B</button>
+          <button id="fmtItalic" onclick="toggleCellFormat('italic')" style="font-style:italic; width:20px; font-size:10px;">I</button>
+          <button id="fmtUnderline" onclick="toggleCellFormat('underline')" style="text-decoration:underline; width:20px; font-size:10px;">U</button>
           <button style="border:1px solid #bbb; width:20px; font-size:10px;">田</button>
+          <select style="font-size:11px; padding:1px; width:44px;"><option>11</option><option>12</option><option>14</option><option>16</option></select>
         </div>
+      </div>
+    </div>
+
+    <div class="toolbar-group">
+      <div style="display:flex; flex-direction:column; gap:3px; font-size:11px;">
+        <div style="display:flex; gap:3px;">
+          <button style="width:22px;" title="靠左對齊">≡</button>
+          <button style="width:22px;" title="置中">≣</button>
+          <button style="width:22px;" title="靠右對齊">≡</button>
+          <button style="width:34px;" title="合併儲存格">合併</button>
+        </div>
+        <div style="display:flex; gap:3px;">
+          <button style="width:22px;" title="百分比">%</button>
+          <button style="width:22px;" title="千分位">,</button>
+          <button style="width:34px;" title="小數位數">.00</button>
+          <button style="width:34px;" title="貨幣格式">$</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar-group">
+      <div style="display:flex; gap:4px;">
+        <div class="style-swatch" style="background:#e8f5e9;">核定</div>
+        <div class="style-swatch" style="background:#fff8e1;">待核</div>
+        <div class="style-swatch" style="background:#fdecea;">退件</div>
+        <div class="style-swatch" style="background:#e3f2fd;">結案</div>
       </div>
     </div>
 
@@ -767,33 +844,83 @@
       <div style="display:flex; align-items:center; gap:6px;">
         <input type="checkbox" id="jargonFilter" checked style="cursor:pointer;">
         <label for="jargonFilter" style="font-size:11px; cursor:pointer; color:#333;">
-          調度公文術語模式
+          術語前綴
         </label>
       </div>
     </div>
 
     <div class="toolbar-group" style="border:none;">
-      <div class="fixed-room-badge" title="所有人打開網頁皆預設連進此固定頻道，跨電腦即時連線">
-        <span>🏢 預設公用頻道：</span>
+      <div class="fixed-room-badge" title="目前核算版本">
+        <span>核算版本：</span>
         <span id="displayRoomTag" style="font-family:monospace; color:#0b552c;">CORP-LOGISTICS-HUB</span>
-        <span style="font-size:10px; color:#555; cursor:pointer; text-decoration:underline;" onclick="promptChangeRoom()">[切換私密房]</span>
+        <span style="font-size:10px; color:#555; cursor:pointer; text-decoration:underline;" onclick="promptChangeRoom()">[切換版本]</span>
       </div>
     </div>
   </div>
 
-  <!-- 公式列 (發言輸入框) -->
+  <div class="ribbon-toolbar ribbon-panel" data-panel="檔案">
+    <div class="toolbar-group"><button class="btn-tool" onclick="exportToCSV()"><span class="tool-glyph">⇩</span><span>匯出</span></button>
+    <button class="btn-tool"><span class="tool-glyph">⎙</span><span>列印</span></button>
+    <button class="btn-tool"><span class="tool-glyph">▤</span><span>另存新檔</span></button></div>
+  </div>
+  <div class="ribbon-toolbar ribbon-panel" data-panel="插入">
+    <div class="toolbar-group"><button class="btn-tool"><span class="tool-glyph">▦</span><span>表格</span></button>
+    <button class="btn-tool"><span class="tool-glyph">▥</span><span>樞紐分析表</span></button>
+    <button class="btn-tool"><span class="tool-glyph">▧</span><span>圖表</span></button>
+    <button class="btn-tool"><span class="tool-glyph">▨</span><span>圖片</span></button>
+    <button class="btn-tool"><span class="tool-glyph">▭</span><span>文字方塊</span></button></div>
+  </div>
+  <div class="ribbon-toolbar ribbon-panel" data-panel="繪圖">
+    <div class="toolbar-group"><button class="btn-tool"><span class="tool-glyph">✎</span><span>畫筆</span></button>
+    <button class="btn-tool"><span class="tool-glyph">⌫</span><span>橡皮擦</span></button>
+    <button class="btn-tool"><span class="tool-glyph">◐</span><span>螢光筆</span></button></div>
+  </div>
+  <div class="ribbon-toolbar ribbon-panel" data-panel="版面配置">
+    <div class="toolbar-group"><button class="btn-tool"><span class="tool-glyph">▭</span><span>邊界</span></button>
+    <button class="btn-tool"><span class="tool-glyph">▯</span><span>方向</span></button>
+    <button class="btn-tool"><span class="tool-glyph">▤</span><span>紙張大小</span></button>
+    <button class="btn-tool"><span class="tool-glyph">⎙</span><span>列印範圍</span></button></div>
+  </div>
+  <div class="ribbon-toolbar ribbon-panel" data-panel="公式">
+    <div class="toolbar-group"><button class="btn-tool"><span class="tool-glyph">ƒx</span><span>插入函數</span></button>
+    <button class="btn-tool"><span class="tool-glyph">Σ</span><span>自動加總</span></button>
+    <button class="btn-tool"><span class="tool-glyph">$</span><span>財務</span></button>
+    <button class="btn-tool"><span class="tool-glyph">◈</span><span>邏輯</span></button>
+    <button class="btn-tool"><span class="tool-glyph">◉</span><span>查閱與參照</span></button></div>
+  </div>
+  <div class="ribbon-toolbar ribbon-panel" data-panel="資料">
+    <div class="toolbar-group"><button class="btn-tool" onclick="document.getElementById('searchInput').focus()"><span class="tool-glyph">⌕</span><span>篩選</span></button>
+    <button class="btn-tool"><span class="tool-glyph">⇅</span><span>排序</span></button>
+    <button class="btn-tool"><span class="tool-glyph">✓</span><span>資料驗證</span></button>
+    <button class="btn-tool"><span class="tool-glyph">▦</span><span>模擬分析</span></button>
+    <button class="btn-tool"><span class="tool-glyph">↻</span><span>重新整理</span></button></div>
+  </div>
+  <div class="ribbon-toolbar ribbon-panel" data-panel="校閱">
+    <div class="toolbar-group"><button class="btn-tool"><span class="tool-glyph">✓</span><span>拼字檢查</span></button>
+    <button class="btn-tool"><span class="tool-glyph">✎</span><span>新增註解</span></button>
+    <button class="btn-tool"><span class="tool-glyph">⚿</span><span>保護工作表</span></button></div>
+  </div>
+  <div class="ribbon-toolbar ribbon-panel" data-panel="檢視">
+    <div class="toolbar-group"><button class="btn-tool" onclick="document.body.classList.toggle('no-gridlines')"><span class="tool-glyph">▦</span><span>格線</span></button>
+    <button class="btn-tool"><span class="tool-glyph">▤</span><span>凍結窗格</span></button>
+    <button class="btn-tool" onclick="setZoom(10)"><span class="tool-glyph">＋</span><span>放大</span></button>
+    <button class="btn-tool" onclick="setZoom(-10)"><span class="tool-glyph">－</span><span>縮小</span></button>
+    <button class="btn-tool" onclick="toggleBossMode()"><span class="tool-glyph">▧</span><span>財務總覽</span></button></div>
+  </div>
+
+  <!-- 公式列 -->
   <div class="formula-bar-container">
-    <div class="name-box" id="activeCellLabel">K1</div>
+    <div class="name-box" id="activeCellLabel">K2</div>
     <div class="formula-icon">fx</div>
     <div class="formula-input-wrapper">
       <input 
         type="text" 
         id="formulaInput" 
         class="formula-input" 
-        placeholder="在此輸入試算表備註 / 聊天內容... (按 Enter 提交並寫入「備註」欄)" 
+        placeholder="輸入備註後按 Enter 寫入目前列" 
         autocomplete="off"
       />
-      <div class="formula-hint">按 Enter 鍵發送備註</div>
+      
     </div>
   </div>
 
@@ -802,8 +929,13 @@
     <div class="table-container" id="tableContainer">
       <table class="excel-table" id="excelTable">
         <thead>
-          <tr>
+          <tr class="col-letters">
             <th class="col-row-idx"></th>
+            <th>A</th><th>B</th><th>C</th><th>D</th><th>E</th><th>F</th>
+            <th>G</th><th>H</th><th>I</th><th>J</th><th>K</th>
+          </tr>
+          <tr class="col-headers">
+            <th class="col-row-idx">1</th>
             <th class="col-date">日期</th>
             <th class="col-size">呎吋</th>
             <th class="col-weight">載重</th>
@@ -820,49 +952,47 @@
         <tbody id="chatTableBody"></tbody>
       </table>
     </div>
+    <div class="sheet-panel" id="splitPanel"></div>
+    <div class="sheet-panel" id="auditPanel"></div>
   </div>
 
   <!-- 底部狀態列 -->
   <div class="bottom-bar">
     <div class="sheet-tabs">
-      <div class="sheet-tab active">2026_運費請款核算明細</div>
-      <div class="sheet-tab">聯運外車費用拆分</div>
-      <div class="sheet-tab">內部審計稽核</div>
+      <div class="sheet-tab active" data-sheet="main">2026_運費請款核算明細</div>
+      <div class="sheet-tab" data-sheet="split">聯運外車費用拆分</div>
+      <div class="sheet-tab" data-sheet="audit">內部審計稽核</div>
+      <div class="sheet-tab" data-sheet="boss">財務總覽分析</div>
       <span style="cursor:pointer; font-size:14px; margin-left:6px; color:#777;">＋</span>
     </div>
     <div class="status-stats">
-      <span id="connStatusText">通道已連線</span>
-      <span>|</span>
-      <span>有效紀錄: <b id="statCount">0</b></span>
-      <span>|</span>
-      <span>運費加總: <b id="statSum">$ 0</b></span>
-      <span>|</span>
-      <span>平均運費: <b id="statAvg">$ 0</b></span>
-      <span>|</span>
-      <span>100% ⊕</span>
+      <span>就緒</span>
+      <span id="connStatusText">同步狀態：連線中</span>
+      <span>計數: <b id="statCount">0</b></span>
+      <span>平均值: <b id="statAvg">$ 0</b></span>
+      <span>加總: <b id="statSum">$ 0</b></span>
+      <span><span class="zoom-ctrl" onclick="setZoom(-10)">－</span><span id="zoomLabel">100%</span><span class="zoom-ctrl" onclick="setZoom(10)">＋</span></span>
     </div>
   </div>
 
   <!-- 側邊小抽屜標籤按鈕 -->
-  <div class="side-drawer-tab" id="drawerTab" onclick="toggleSideDrawer()">
-    🎯 內部稽核 / 舒壓小抽屜
-  </div>
+
 
   <!-- 側邊抽屜本體 -->
   <div class="side-drawer" id="sideDrawer">
     <div class="drawer-header">
-      <span>🔨 打小人 - 奧客/刁民/水貨退散符</span>
+      <span>專案稽核檢視</span>
       <span class="drawer-close" onclick="toggleSideDrawer()">✕</span>
     </div>
     <div class="drawer-content">
       <div style="font-size:11px; color:#6d4c41; text-align:center; line-height:1.4;">
-        直短髮、大臉微瞇小眼、身著<b>亮桃色 POLO 衫</b>，更胖更欠扁！
+        退件核銷作業區
       </div>
 
       <div class="weapon-select-box">
-        <button class="weapon-btn" id="weaponShoe" onclick="setWeapon('shoe')">👡 破拖鞋 (打青)</button>
-        <button class="weapon-btn active" id="weaponStamp" onclick="setWeapon('stamp')">💮 退件章 (蓋臉)</button>
-        <button class="reset-btn" onclick="resetVillain()" title="洗乾淨所有傷勢與印泥">💊 復原洗臉</button>
+        <button class="weapon-btn" id="weaponShoe" onclick="setWeapon('shoe')">拖鞋</button>
+        <button class="weapon-btn active" id="weaponStamp" onclick="setWeapon('stamp')">退件章</button>
+        <button class="reset-btn" onclick="resetVillain()" title="清除印記">復原</button>
       </div>
 
       <!-- 挨打受傷進度條 -->
@@ -874,9 +1004,9 @@
         <span>累計挨打：<b id="hitCount" style="color:#d32f2f;">0</b> 下</span>
       </div>
 
-      <!-- 打小人互動舞台 -->
+      <!-- 核銷作業舞台 -->
       <div class="villain-stage" id="villainStage" onclick="strikeVillain(event)">
-        <!-- 向量小人本體 (全新重製：大臉盤、瞇小眼、厚胖體態、亮桃色POLO衫) -->
+        <!-- 向量圖形本體 -->
         <div class="villain-character" id="villainChar">
           <svg viewBox="0 0 200 240" width="100%" height="100%" id="villainSvg">
             <defs>
@@ -887,7 +1017,7 @@
                 <stop offset="100%" stop-color="#f0bba4"/>
               </radialGradient>
               
-              <!-- 亮桃色 POLO 衫漸層 (艷麗高彩度的桃紅) -->
+              <!-- 服裝漸層 -->
               <linearGradient id="poloPinkGrad" x1="0%" y1="0%" x2="100%" y2="100%">
                 <stop offset="0%" stop-color="#ff1493"/>
                 <stop offset="50%" stop-color="#e91e63"/>
@@ -1031,9 +1161,7 @@
         </div>
       </div>
 
-      <div style="font-size:10px; color:#888; text-align:center;">
-        （按鍵盤 <b>ESC</b> 一樣能秒切換至 Excel 財務圖表避險）
-      </div>
+
     </div>
   </div>
 
@@ -1041,15 +1169,15 @@
   <div class="modal-overlay" id="loginModal">
     <div class="excel-modal">
       <div class="modal-header">
-        <span>Microsoft Excel - 組織專案協同認證</span>
+        <span>經辦人資料</span>
         <span style="cursor:pointer;" onclick="closeModal()">✕</span>
       </div>
       <div class="modal-body">
         <p style="color:#555; line-height:1.4;">
-          設定您的經辦人員暱稱與所屬站所。全體同仁預設將自動連入<b>同一間固定公用頻道</b>，資料於重新整理時保留，滿 <b>24 小時</b>自動銷毀。
+          設定經辦人員名稱與所屬站所，將顯示於備註欄位。本機暫存資料保留 <b>24 小時</b>後自動清除。
         </p>
         <div class="form-group">
-          <label>經辦人暱稱 / 同仁姓名 <span style="color:red;">*</span></label>
+          <label>經辦人姓名 <span style="color:red;">*</span></label>
           <input type="text" id="nicknameInput" placeholder="例如：蕭專員、調度組、Alex" />
         </div>
         <div class="form-group">
@@ -1064,21 +1192,19 @@
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn-primary" onclick="confirmLogin()">進入試算表 (開始協同)</button>
+        <button class="btn-primary" onclick="confirmLogin()">確定</button>
       </div>
     </div>
   </div>
 
-  <!-- 老闆鍵畫面 -->
+  <!-- 財務總覽工作表 -->
   <div class="boss-screen" id="bossScreen">
     <div class="boss-header">
       <div>
         <h2 style="font-size:22px; margin-bottom:4px;">2026 Q3-Q4 集團營業收入與現金流綜合評估分析報告</h2>
-        <p style="color:#555; font-size:12px;">機密等級：內部核心經理人限定 (內部稽核代號：AUD-99218-X)</p>
+        <p style="color:#555; font-size:12px;">資料來源：運費請款核算明細（內部稽核代號：AUD-99218-X）</p>
       </div>
-      <div>
-        <button class="btn-primary" style="background:#555; border:none;" onclick="toggleBossMode()">返回作業 (ESC)</button>
-      </div>
+
     </div>
 
     <div class="boss-kpi-grid">
@@ -1104,6 +1230,19 @@
       </div>
     </div>
 
+
+    <div class="boss-chart">
+      <h3 style="font-size:14px; margin-bottom:12px; text-align:center;">月份運費合計</h3>
+      <div class="boss-chart-bars">
+        <div class="boss-bar-wrap"><div class="boss-bar" style="height:52%"></div></div>
+        <div class="boss-bar-wrap"><div class="boss-bar" style="height:61%"></div></div>
+        <div class="boss-bar-wrap"><div class="boss-bar" style="height:58%"></div></div>
+        <div class="boss-bar-wrap"><div class="boss-bar" style="height:74%"></div></div>
+        <div class="boss-bar-wrap"><div class="boss-bar" style="height:83%"></div></div>
+        <div class="boss-bar-wrap"><div class="boss-bar" style="height:96%"></div></div>
+      </div>
+      <div class="boss-bar-labels"><span>7月</span><span>8月</span><span>9月</span><span>10月</span><span>11月</span><span>12月</span></div>
+    </div>
     <div class="boss-table-box">
       <h3 style="font-size:14px; margin-bottom:12px;">年度各事業群利潤分析明細表 (單位：千元)</h3>
       <table style="width:100%; border-collapse:collapse; font-size:12px;" border="1" bordercolor="#e0e0e0">
@@ -1205,11 +1344,26 @@
         }
       });
 
+      initGrid();
+      buildSheetPanels();
+
+      document.getElementById('searchInput').addEventListener('input', (e) => filterRows(e.target.value));
+
       window.addEventListener('keydown', (e) => {
+        if (e.altKey && (e.key === 'q' || e.key === 'Q')) {
+          e.preventDefault();
+          document.getElementById('searchInput').focus();
+          document.getElementById('searchInput').select();
+          return;
+        }
         if (e.key === 'Escape') {
+          const modal = document.getElementById('loginModal');
+          if (modal.style.display === 'flex') { e.preventDefault(); closeModal(); return; }
           e.preventDefault();
           toggleBossMode();
+          return;
         }
+        handleGridKeys(e);
       });
 
       setInterval(purgeExpiredMessages, 30000);
@@ -1224,7 +1378,11 @@
 
     function closeModal() {
       if (!currentUser.nickname) {
-        currentUser.nickname = '專案同仁_' + Math.floor(100 + Math.random() * 900);
+        currentUser.nickname = '經辦人_' + Math.floor(100 + Math.random() * 900);
+        try {
+          localStorage.setItem('excel_user_nick', currentUser.nickname);
+          localStorage.setItem('excel_user_dept', currentUser.dept);
+        } catch(e){}
         updateUserUI();
         initConnection();
       }
@@ -1236,7 +1394,7 @@
       const dept = document.getElementById('deptInput').value;
 
       if (!name) {
-        alert('請填寫經辦人員暱稱！');
+        alert('請填寫經辦人姓名');
         return;
       }
 
@@ -1254,12 +1412,12 @@
     }
 
     function updateUserUI() {
-      document.getElementById('userStatusTag').innerText = `👤 ${currentUser.nickname} (${currentUser.dept})`;
+      document.getElementById('userStatusTag').innerText = `${currentUser.nickname} (${currentUser.dept})`;
     }
 
     function promptChangeRoom() {
       const current = currentUser.room;
-      const target = prompt(`目前頻道為全體預設共用 [${current}]。\n若需切換至私密會議小房間，請輸入自訂代碼 (留空則恢復預設)：`, current);
+      const target = prompt(`目前核算版本為 [${current}]。\n輸入版本代碼以切換 (留空則恢復預設)：`, current);
       if (target === null) return;
 
       const newRoom = target.trim() || GLOBAL_DEFAULT_ROOM;
@@ -1286,9 +1444,9 @@
         try { mqttClient.end(true); } catch(e){}
       }
 
-      document.getElementById('connIndicator').innerText = '● 連線中...';
+      document.getElementById('connIndicator').innerText = '● 同步中';
       document.getElementById('connIndicator').style.color = '#ffc107';
-      document.getElementById('connStatusText').innerText = `正在加入 [${currentUser.room}]...`;
+      document.getElementById('connStatusText').innerText = '同步狀態：連線中';
 
       const brokerUrl = 'wss://broker.emqx.io:8084/mqtt';
       const topic = `corp_excel_v24h_fixed/${encodeURIComponent(currentUser.room)}`;
@@ -1301,9 +1459,9 @@
       });
 
       mqttClient.on('connect', () => {
-        document.getElementById('connIndicator').innerText = '● 雲端在線';
+        document.getElementById('connIndicator').innerText = '● 已儲存';
         document.getElementById('connIndicator').style.color = '#a7f3d0';
-        document.getElementById('connStatusText').innerText = `已連入頻道：${currentUser.room}`;
+        document.getElementById('connStatusText').innerText = '同步狀態：已同步';
 
         mqttClient.subscribe(topic, { qos: 0 });
 
@@ -1328,6 +1486,7 @@
         console.warn('MQTT 連線警告', err);
         document.getElementById('connIndicator').innerText = '○ 離線重試中';
         document.getElementById('connIndicator').style.color = '#ff6b6b';
+        document.getElementById('connStatusText').innerText = '同步狀態：離線重試中';
       });
     }
 
@@ -1458,20 +1617,53 @@
       }
     }
 
-    function appendRowToDOM(msg, isSelf) {
+    const FAKE_MEMOS = [
+      "[進場覆核] 簽收單已回傳，待核銷", "[調度註記] 空櫃已交領，確認無誤",
+      "[結關押送] 文件齊全，已送審", "[交領櫃確認] 櫃況正常",
+      "[退關轉運] 已通知車隊改派", "[重進空出] 延滯費待確認",
+      "[空進重出] 已完成過磅", "[調度註記] 待補簽收單影本",
+      "[進場覆核] 車牌核對完成", "[結關押送] 押送人員已確認"
+    ];
+    let fakeRowCount = 0;
+
+    function seededRandom(seed) {
+      return function() {
+        seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+        let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+
+    function renderFakeRows() {
       const tbody = document.getElementById('chatTableBody');
-      const rowIndex = tbody.children.length + 1;
+      const rnd = seededRandom(20261229);
+      const pick = arr => arr[Math.floor(rnd() * arr.length)];
+      fakeRowCount = 0;
+      for (let i = 0; i < 30; i++) {
+        const d = new Date(Date.now() - (29 - i) * 86400000);
+        const dateStr = `${d.getFullYear() - 1911}/${String(d.getMonth() + 1).padStart(2, '0')}/${String(d.getDate()).padStart(2, '0')}`;
+        const route = pick(SHIPPING_ROUTES);
+        const fare = route.fare + Math.floor(rnd() * 5) * 100;
+        const tr = buildDataRow({
+          date: dateStr, size: pick(SIZES), weight: pick(WEIGHTS), plate: pick(TRUCK_PLATES),
+          station: pick(STATIONS), containerNo: pick(CONTAINER_PREFIXES) + '-' + Math.floor(1000000 + rnd() * 9000000),
+          origin: route.origin, dest: route.dest, fare: fare,
+          allocFare: Math.round(fare * (0.80 + rnd() * 0.05) / 10) * 10,
+          memoHtml: escapeHtml(pick(FAKE_MEMOS))
+        }, tbody.children.length + 2, false);
+        tr.classList.add('fake-row');
+        tbody.appendChild(tr);
+        fakeRowCount++;
+      }
+    }
+
+    function buildDataRow(msg, rowIndex, isSelf) {
       const tr = document.createElement('tr');
       tr.className = 'chat-row';
-      tr.id = 'row-' + rowIndex;
       tr.dataset.rowIndex = rowIndex;
-
-      tr.onclick = () => {
-        document.querySelectorAll('.chat-row').forEach(r => r.classList.remove('selected'));
-        tr.classList.add('selected');
-        document.getElementById('activeCellLabel').innerText = 'K' + rowIndex;
-      };
-
+      const memoHtml = msg.memoHtml !== undefined ? msg.memoHtml
+        : `<span style="color:#666; font-size:11px;">經辦 ${escapeHtml(msg.sender)}：</span>${escapeHtml(msg.memo)}`;
       tr.innerHTML = `
         <td class="col-row-idx">${rowIndex}</td>
         <td class="col-date">${msg.date}</td>
@@ -1482,28 +1674,60 @@
         <td class="col-containerno">${msg.containerNo}</td>
         <td class="col-origin">${msg.origin}</td>
         <td class="col-dest">${msg.dest}</td>
-        <td class="col-fare">${msg.fare.toLocaleString()}</td>
-        <td class="col-allocfare">${msg.allocFare.toLocaleString()}</td>
-        <td class="col-memo" style="${isSelf ? 'font-weight:600;' : ''}">
-          <span style="color: #0b552c; font-size:11px;">[${escapeHtml(msg.sender)}]</span> ${escapeHtml(msg.memo)}
-        </td>
+        <td class="col-fare">${Number(msg.fare).toLocaleString()}</td>
+        <td class="col-allocfare">${Number(msg.allocFare).toLocaleString()}</td>
+        <td class="col-memo" style="${isSelf ? 'font-weight:600;' : ''}">${memoHtml}</td>
       `;
+      return tr;
+    }
 
-      tbody.appendChild(tr);
+    function renderFillerRows() {
+      const tbody = document.getElementById('chatTableBody');
+      tbody.querySelectorAll('.filler-row').forEach(r => r.remove());
+      const start = tbody.children.length + 2;
+      for (let i = 0; i < 45; i++) {
+        const tr = document.createElement('tr');
+        tr.className = 'filler-row';
+        tr.dataset.rowIndex = start + i;
+        tr.innerHTML = `<td class="col-row-idx">${start + i}</td>` + '<td></td>'.repeat(11);
+        tbody.appendChild(tr);
+      }
+    }
 
+    function appendRowToDOM(msg, isSelf) {
+      const tbody = document.getElementById('chatTableBody');
+      const dataRows = tbody.querySelectorAll('tr:not(.filler-row)').length;
+      const tr = buildDataRow(msg, dataRows + 2, isSelf);
+      const filler = tbody.querySelector('.filler-row');
+      if (filler) tbody.insertBefore(tr, filler); else tbody.appendChild(tr);
+      renderFillerRows();
       const container = document.getElementById('tableContainer');
-      container.scrollTop = container.scrollHeight;
-      document.getElementById('activeCellLabel').innerText = 'K' + rowIndex;
-
+      container.scrollTop = Math.max(0, tr.offsetTop - container.clientHeight + 90);
+      const memoCell = tr.children[11];
+      if (memoCell) selectCell(memoCell, false);
       updateStats();
     }
 
     function rebuildTable() {
       const tbody = document.getElementById('chatTableBody');
       tbody.innerHTML = '';
+      renderFakeRows();
       messages.forEach(msg => {
-        appendRowToDOM(msg, msg.senderId === currentUser.clientId);
+        const dataRows = tbody.querySelectorAll('tr:not(.filler-row)').length;
+        tbody.appendChild(buildDataRow(msg, dataRows + 2, msg.senderId === currentUser.clientId));
       });
+      renderFillerRows();
+      const container = document.getElementById('tableContainer');
+      const last = tbody.querySelectorAll('tr.chat-row:not(.fake-row)');
+      if (last.length) {
+        const tr = last[last.length - 1];
+        container.scrollTop = Math.max(0, tr.offsetTop - container.clientHeight + 90);
+        selectCell(tr.children[11], false);
+      } else {
+        container.scrollTop = 0;
+        const first = tbody.querySelector('tr.fake-row');
+        if (first) selectCell(first.children[11], false);
+      }
       updateStats();
     }
 
@@ -1531,8 +1755,8 @@
           const parsed = JSON.parse(cached);
           const now = Date.now();
           messages = parsed.filter(m => (now - m.timestamp) < TWENTY_FOUR_HOURS_MS);
-          rebuildTable();
         }
+        rebuildTable();
       } catch(e){}
     }
 
@@ -1546,16 +1770,23 @@
       document.getElementById('statAvg').innerText = '$ ' + avg.toLocaleString();
     }
 
-    function toggleBossMode() {
+    function toggleBossMode(force) {
       const boss = document.getElementById('bossScreen');
-      boss.classList.toggle('active');
-      if (boss.classList.contains('active')) {
+      const show = force !== undefined ? force : !boss.classList.contains('active');
+      boss.classList.toggle('active', show);
+      if (show) {
         document.getElementById('sideDrawer').classList.remove('open');
+        boss.scrollTop = 0;
+        document.querySelectorAll('.sheet-tab').forEach(t =>
+          t.classList.toggle('active', t.dataset.sheet === 'boss'));
+      } else {
+        document.querySelectorAll('.sheet-tab').forEach(t =>
+          t.classList.toggle('active', t.dataset.sheet === currentSheet));
       }
     }
 
     function manualClear() {
-      if (confirm('確定要立刻清空本機的所有聊天備註紀錄嗎？')) {
+      if (confirm('確定要清除本機暫存的備註紀錄嗎？')) {
         messages = [];
         try {
           localStorage.removeItem('excel_saved_msgs_24h_' + currentUser.room);
@@ -1567,7 +1798,7 @@
     function exportToCSV() {
       let csv = "\uFEFF項次,日期,呎吋,載重,車牌號碼,站所,貨櫃號碼,請款起點,請款迄點,運費,分配運費,備註\n";
       messages.forEach((m, idx) => {
-        csv += `"${idx+1}","${m.date}","${m.size}","${m.weight}","${m.plate}","${m.station}","${m.containerNo}","${m.origin}","${m.dest}","${m.fare}","${m.allocFare}","[${m.sender}] ${m.memo.replace(/"/g, '""')}"\n`;
+        csv += `"${idx+1}","${m.date}","${m.size}","${m.weight}","${m.plate}","${m.station}","${m.containerNo}","${m.origin}","${m.dest}","${m.fare}","${m.allocFare}","經辦 ${m.sender}：${m.memo.replace(/"/g, '""')}"\n`;
       });
 
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -1591,7 +1822,7 @@
       });
     }
 
-    /* ====== 打小人遊戲核心邏輯 (深紅印章 + 挨打進度) ====== */
+    /* ====== 稽核抽屜核心邏輯 ====== */
     let currentWeapon = 'stamp';
     let hitCounter = 0;
 
@@ -1647,7 +1878,7 @@
       floatEl.style.top = y + 'px';
 
       const randomWord = HIT_TEXTS[Math.floor(Math.random() * HIT_TEXTS.length)];
-      floatEl.innerText = (currentWeapon === 'shoe' ? '👡 ' : '💮 ') + randomWord;
+      floatEl.innerText = randomWord;
       stage.appendChild(floatEl);
 
       setTimeout(() => {
@@ -1759,6 +1990,141 @@
       document.getElementById('hitCount').innerText = '0';
       document.getElementById('stampMarksContainer').innerHTML = '';
       updateInjuryVisuals();
+    }
+
+    /* ===== 格線選取、Ribbon 分頁、工作表切換、搜尋、縮放 ===== */
+    let selectedCell = null;
+    let currentSheet = 'main';
+    let zoomLevel = 100;
+    const COL_LETTERS = ['A','B','C','D','E','F','G','H','I','J','K'];
+
+    function initGrid() {
+      const tbody = document.getElementById('chatTableBody');
+      tbody.addEventListener('click', (e) => {
+        const td = e.target.closest('td');
+        if (td && td.cellIndex > 0) selectCell(td, true);
+      });
+      tbody.addEventListener('dblclick', (e) => {
+        const td = e.target.closest('td');
+        if (td && td.cellIndex > 0) {
+          selectCell(td, true);
+          document.getElementById('formulaInput').focus();
+        }
+      });
+      document.querySelectorAll('.ribbon-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+          document.querySelectorAll('.ribbon-tab').forEach(t => t.classList.remove('active'));
+          tab.classList.add('active');
+          document.querySelectorAll('.ribbon-panel').forEach(p =>
+            p.classList.toggle('active', p.dataset.panel === tab.dataset.ribbon));
+        });
+      });
+      document.querySelectorAll('.sheet-tab').forEach(tab => {
+        tab.addEventListener('click', () => showSheet(tab.dataset.sheet));
+      });
+    }
+
+    function selectCell(td, scroll) {
+      if (!td) return;
+      document.querySelectorAll('td.cell-selected').forEach(c => c.classList.remove('cell-selected'));
+      document.querySelectorAll('th.col-active').forEach(c => c.classList.remove('col-active'));
+      document.querySelectorAll('td.row-active').forEach(c => c.classList.remove('row-active'));
+      selectedCell = td;
+      td.classList.add('cell-selected');
+      const row = td.parentElement;
+      const rowIdx = row.dataset.rowIndex || (row.rowIndex + 1);
+      document.getElementById('activeCellLabel').innerText = COL_LETTERS[td.cellIndex - 1] + rowIdx;
+      const letterRow = document.querySelector('tr.col-letters');
+      if (letterRow && letterRow.children[td.cellIndex]) letterRow.children[td.cellIndex].classList.add('col-active');
+      if (row.children[0]) row.children[0].classList.add('row-active');
+      if (scroll) td.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    }
+
+    function moveSelection(dx, dy) {
+      if (!selectedCell) return;
+      const tbody = document.getElementById('chatTableBody');
+      const rows = Array.from(tbody.children).filter(r => r.style.display !== 'none');
+      const curRow = selectedCell.parentElement;
+      const rIdx = rows.indexOf(curRow);
+      const nextRow = rows[Math.max(0, Math.min(rows.length - 1, rIdx + dy))];
+      if (!nextRow) return;
+      const cIdx = Math.max(1, Math.min(11, selectedCell.cellIndex + dx));
+      selectCell(nextRow.children[cIdx], true);
+    }
+
+    function handleGridKeys(e) {
+      const tag = (e.target.tagName || '').toLowerCase();
+      if (tag === 'input' || tag === 'select' || tag === 'textarea') return;
+      if (document.getElementById('bossScreen').classList.contains('active')) return;
+      const arrows = { ArrowLeft: [-1,0], ArrowRight: [1,0], ArrowUp: [0,-1], ArrowDown: [0,1] };
+      if (arrows[e.key]) {
+        e.preventDefault();
+        moveSelection(arrows[e.key][0], arrows[e.key][1]);
+      } else if (e.key === 'Enter' || e.key === 'F2') {
+        e.preventDefault();
+        document.getElementById('formulaInput').focus();
+      } else if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        const input = document.getElementById('formulaInput');
+        input.focus();
+        input.value = e.key;
+        e.preventDefault();
+      }
+    }
+
+    function toggleCellFormat(kind) {
+      if (!selectedCell) return;
+      if (kind === 'bold') selectedCell.style.fontWeight = selectedCell.style.fontWeight === '700' ? '' : '700';
+      if (kind === 'italic') selectedCell.style.fontStyle = selectedCell.style.fontStyle === 'italic' ? '' : 'italic';
+      if (kind === 'underline') selectedCell.style.textDecoration = selectedCell.style.textDecoration === 'underline' ? '' : 'underline';
+    }
+
+    function filterRows(q) {
+      q = (q || '').trim().toLowerCase();
+      document.querySelectorAll('#chatTableBody tr').forEach(tr => {
+        if (!q) { tr.style.display = ''; return; }
+        if (tr.classList.contains('filler-row')) { tr.style.display = 'none'; return; }
+        tr.style.display = tr.textContent.toLowerCase().includes(q) ? '' : 'none';
+      });
+    }
+
+    function setZoom(delta) {
+      zoomLevel = Math.max(70, Math.min(130, zoomLevel + delta));
+      document.getElementById('zoomLabel').innerText = zoomLevel + '%';
+      document.getElementById('excelTable').style.fontSize = (12 * zoomLevel / 100) + 'px';
+    }
+
+    function showSheet(name) {
+      if (name === 'boss') { toggleBossMode(true); return; }
+      currentSheet = name;
+      toggleBossMode(false);
+      document.getElementById('tableContainer').style.display = name === 'main' ? '' : 'none';
+      document.getElementById('splitPanel').classList.toggle('active', name === 'split');
+      document.getElementById('auditPanel').classList.toggle('active', name === 'audit');
+      document.querySelectorAll('.sheet-tab').forEach(t =>
+        t.classList.toggle('active', t.dataset.sheet === name));
+    }
+
+    function buildSheetPanels() {
+      const rnd = seededRandom(777);
+      const pick = arr => arr[Math.floor(rnd() * arr.length)];
+      let split = '<table><thead><tr><th style="width:45px"></th><th>日期</th><th>車牌號碼</th><th>站所</th><th>請款起點</th><th>請款迄點</th><th>運費</th><th>外車拆分</th><th>公司負擔</th><th>備註</th></tr></thead><tbody>';
+      for (let i = 0; i < 36; i++) {
+        const d = new Date(Date.now() - (35 - i) * 86400000);
+        const route = pick(SHIPPING_ROUTES);
+        const fare = route.fare + Math.floor(rnd() * 5) * 100;
+        const out = Math.round(fare * (0.55 + rnd() * 0.2) / 10) * 10;
+        split += `<tr><td class="ctr" style="background:#f0f0f0;color:#777">${i + 2}</td><td class="ctr">${d.getFullYear() - 1911}/${String(d.getMonth() + 1).padStart(2,'0')}/${String(d.getDate()).padStart(2,'0')}</td><td class="ctr">${pick(TRUCK_PLATES)}</td><td class="ctr">${pick(STATIONS)}</td><td>${route.origin}</td><td>${route.dest}</td><td class="num">${fare.toLocaleString()}</td><td class="num">${out.toLocaleString()}</td><td class="num">${(fare - out).toLocaleString()}</td><td>[調度註記] 拆分比例已確認</td></tr>`;
+      }
+      document.getElementById('splitPanel').innerHTML = split + '</tbody></table>';
+
+      let audit = '<table><thead><tr><th style="width:45px"></th><th>稽核編號</th><th>站所</th><th>稽核項目</th><th>抽查筆數</th><th>異常筆數</th><th>處理狀態</th><th>備註</th></tr></thead><tbody>';
+      const items = ['運費請款單據核對','簽收單完整性','櫃號與車牌對應','延滯費計算','外車拆分比例','結關文件歸檔'];
+      for (let i = 0; i < 24; i++) {
+        const checked = 40 + Math.floor(rnd() * 160);
+        const bad = Math.floor(rnd() * 4);
+        audit += `<tr><td class="ctr" style="background:#f0f0f0;color:#777">${i + 2}</td><td class="ctr">AUD-${String(2600 + i)}</td><td class="ctr">${pick(STATIONS)}</td><td>${pick(items)}</td><td class="num">${checked}</td><td class="num">${bad}</td><td class="ctr">${bad === 0 ? '已結案' : '追蹤中'}</td><td>${bad === 0 ? '無異常' : '已通知經辦補件'}</td></tr>`;
+      }
+      document.getElementById('auditPanel').innerHTML = audit + '</tbody></table>';
     }
   </script>
 </body>
